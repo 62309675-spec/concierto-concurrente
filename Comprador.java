@@ -3,7 +3,12 @@ public class Comprador extends Thread {
 
     private String nombre;
     private VentaEntradas venta;
-    private int comprasExitosas;
+
+    private int comprasRealizadas;
+    private int entradasConservadas;
+    private int entradasDevueltas;
+
+    private static final int LIMITE_COMPRAS = 4;
 
     public Comprador(String nombre, VentaEntradas venta) {
 
@@ -11,37 +16,81 @@ public class Comprador extends Thread {
 
         this.nombre = nombre;
         this.venta = venta;
-        this.comprasExitosas = 0;
+
+        this.comprasRealizadas = 0;
+        this.entradasConservadas = 0;
+        this.entradasDevueltas = 0;
     }
 
-    @Override
-    public void run() {
+    // Comprar entradas
+    public synchronized int comprar(int cantidad) {
 
-        while (venta.comprarEntrada()) {
+        if (cantidad <= 0) {
+            return 0;
+        }
 
-            comprasExitosas++;
+        int permitidas = LIMITE_COMPRAS - comprasRealizadas;
+        int cantidadCompra = Math.min(cantidad, permitidas);
 
-            System.out.println(
-                nombre + " compró una entrada"
-            );
+        int realizadas = 0;
 
-            try {
-                Thread.sleep(100);
+        for (int i = 0; i < cantidadCompra; i++) {
 
-            } catch (InterruptedException e) {
+            if (venta.comprarEntrada()) {
 
-                Thread.currentThread().interrupt();
+                comprasRealizadas++;
+                entradasConservadas++;
+                realizadas++;
+
+                System.out.println(
+                    nombre + " compró una entrada"
+                );
+            } else {
                 break;
             }
         }
 
-        System.out.println(
-            nombre + " finalizó. Compras realizadas: "
-            + comprasExitosas
-        );
+        return realizadas;
     }
 
-    public int getComprasExitosas() {
-        return comprasExitosas;
+    // Devolver entradas
+    public synchronized boolean devolver(int cantidad) {
+
+        if (cantidad <= 0 || cantidad > entradasConservadas) {
+            System.out.println(
+                nombre + " no puede devolver esa cantidad"
+            );
+            return false;
+        }
+
+        if (venta.cancelarCompra(cantidad)) {
+
+            entradasConservadas -= cantidad;
+            entradasDevueltas += cantidad;
+
+            System.out.println(
+                nombre + " devolvió " + cantidad + " entradas"
+            );
+
+            return true;
+        }
+
+        return false;
+    }
+
+    public synchronized int getComprasRealizadas() {
+        return comprasRealizadas;
+    }
+
+    public synchronized int getEntradasConservadas() {
+        return entradasConservadas;
+    }
+
+    public synchronized int getEntradasDevueltas() {
+        return entradasDevueltas;
+    }
+
+    public String getNombre() {
+        return nombre;
     }
 }
